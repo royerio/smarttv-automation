@@ -26,7 +26,8 @@ fi
 
 log_info "Configurando protocolo NEC..."
 
-local success=0
+# (sin `local`: estamos fuera de una función y `local` aquí hace fallar el script)
+success=0
 
 for attempt in $(seq 1 "$IR_RETRIES"); do
     log_info "Intento $attempt/$IR_RETRIES..."
@@ -51,4 +52,4 @@ if [[ $success -eq 0 ]]; then
 fi
 
 log_info "=== Configuración IR completada ==="
-exit 0
+exit 0

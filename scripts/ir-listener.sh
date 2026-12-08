@@ -40,8 +40,8 @@ handle_ok_press() {
     log_info "🔘 Botón OK presionado, ejecutando magis.sh..."
     
     # Verificar que ADB está disponible antes de ejecutar magis
-    if ! $ADB_COMMAND devices 2>/dev/null | grep -q "$ADB_TARGET"; then
-        log_error "ADB no disponible, saltando ejecución de magis.sh"
+    if ! adb_is_connected "$ADB_TARGET"; then
+        log_error "ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true)), saltando ejecución de magis.sh"
         return 1
     fi
     

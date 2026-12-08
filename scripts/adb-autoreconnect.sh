@@ -22,6 +22,16 @@ log_info "=== Iniciando ADB Auto-Reconnect Service ==="
 log_info "Target: $ADB_TARGET"
 
 local_connect() {
+    local state
+    state=$(adb_state "$ADB_TARGET" || true)
+
+    # Si la TV quedó "offline" o "unauthorized", `adb connect` responde
+    # "already connected" y no hace nada: hay que desconectar primero.
+    if [[ -n "$state" && "$state" != "device" ]]; then
+        log_warning "ADB en estado '$state', forzando desconexión antes de reconectar"
+        $ADB_COMMAND disconnect "$ADB_TARGET" >/dev/null 2>&1 || true
+    fi
+
     log_info "Intentando conectar a $ADB_TARGET..."
     
     if run_with_timeout "$ADB_CONNECT_TIMEOUT" \
@@ -39,7 +49,7 @@ main_loop() {
     
     while true; do
         # Verificar conexión actual
-        if $ADB_COMMAND devices 2>/dev/null | grep -q "$ADB_TARGET"; then
+        if adb_is_connected "$ADB_TARGET"; then
             if [[ $was_connected -eq 0 ]]; then
                 log_info "★ ADB conectado después de desconexión"
                 
@@ -68,11 +78,11 @@ main_loop() {
             fi
             
             log_debug "Intentando reconectar..."
-            local_connect
+            local_connect || true
         fi
         
         sleep "$ADB_CHECK_INTERVAL"
     done
 }
 
-main_loop
+main_loop

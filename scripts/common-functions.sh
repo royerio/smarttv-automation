@@ -27,21 +27,32 @@ log() {
     
     local log_file="$LOG_DIR/smarttv-automation.log"
     
-    # Determinar si loguear según LOG_LEVEL
-    case "$LOG_LEVEL" in
-        DEBUG)
-            echo "[$timestamp] [$level] $message" | tee -a "$log_file"
-            ;;
-        INFO)
-            [[ "$level" != "DEBUG" ]] && echo "[$timestamp] [$level] $message" | tee -a "$log_file"
-            ;;
-        WARNING)
-            [[ "$level" =~ (WARNING|ERROR) ]] && echo "[$timestamp] [$level] $message" | tee -a "$log_file"
-            ;;
-        ERROR)
-            [[ "$level" == "ERROR" ]] && echo "[$timestamp] [$level] $message" | tee -a "$log_file"
-            ;;
+    # Determinar si loguear según LOG_LEVEL.
+    # Importante: esta función SIEMPRE devuelve 0. Antes, con LOG_LEVEL=INFO,
+    # un log_debug devolvía 1 y, en scripts con `set -e`, terminaba el script.
+    if _log_should_print "$level"; then
+        echo "[$timestamp] [$level] $message" | tee -a "$log_file" || true
+    fi
+    return 0
+}
+
+# Devuelve el peso numérico de un nivel de log (DEBUG=0 ... ERROR=3)
+_log_level_value() {
+    case "$1" in
+        DEBUG)   echo 0 ;;
+        INFO)    echo 1 ;;
+        WARNING) echo 2 ;;
+        ERROR)   echo 3 ;;
+        *)       echo 1 ;;  # nivel desconocido: tratar como INFO
     esac
+}
+
+# ¿Hay que imprimir un mensaje de este nivel con el LOG_LEVEL actual?
+_log_should_print() {
+    local msg_level threshold
+    msg_level=$(_log_level_value "$1")
+    threshold=$(_log_level_value "${LOG_LEVEL:-INFO}")
+    [[ $msg_level -ge $threshold ]]
 }
 
 # Alias para facilitar logging
@@ -129,6 +140,22 @@ rotate_logs() {
     fi
 }
 
+# ¿Está el dispositivo ADB conectado y usable?
+# Solo cuenta el estado "device". Los estados "offline" y "unauthorized"
+# aparecen en `adb devices` pero no sirven para mandar comandos, así que se
+# tratan como desconectado.
+adb_is_connected() {
+    local target="${1:-$ADB_TARGET}"
+    $ADB_COMMAND devices 2>/dev/null \
+        | awk -v t="$target" '$1 == t && $2 == "device" { found = 1 } END { exit !found }'
+}
+
+# Estado ADB del dispositivo (device, offline, unauthorized...) o vacío si no aparece
+adb_state() {
+    local target="${1:-$ADB_TARGET}"
+    $ADB_COMMAND devices 2>/dev/null | awk -v t="$target" '$1 == t { print $2; exit }'
+}
+
 # Esperar a que ADB esté disponible
 wait_for_adb() {
     local target="$1"
@@ -136,7 +163,7 @@ wait_for_adb() {
     local start_time=$(date +%s)
     
     while true; do
-        if $ADB_COMMAND devices | grep -q "$target"; then
+        if adb_is_connected "$target"; then
             log_info "ADB disponible: $target"
             return 0
         fi
@@ -190,6 +217,6 @@ cleanup() {
 }
 
 # Exportar todas las funciones
-export -f log log_info log_error log_debug log_warning
+export -f log _log_level_value _log_should_print log_info log_error log_debug log_warning
 export -f command_exists run_command check_dependencies run_with_timeout
-export -f rotate_logs wait_for_adb wait_for_ir_device require_root cleanup
+export -f rotate_logs adb_is_connected adb_state wait_for_adb wait_for_ir_device require_root cleanup
