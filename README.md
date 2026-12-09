@@ -335,13 +335,16 @@ sudo journalctl -u ir-protocol.service -f
 sudo evtest /dev/input/event0
 
 # Presiona botones en el control remoto
-# Deberías ver eventos como: "MSC_SCAN   7f10"
+# Deberías ver eventos como: "(MSC_SCAN), value eac7aa"
 ```
 
 **Solución**:
-- Verifica que el código de botón es correcto (por defecto: `7f10`)
-- Si es diferente, edita `/usr/local/bin/smarttv/ir-listener.sh`
-- Cambia la línea: `if echo "$line" | grep -qi "MSC_SCAN.*7f10\|KEY_OK"`
+- Obtén el scancode y el protocolo de la tecla con: `sudo ir-keytable -s rc0 -c -p all -t`
+  (ejemplo: `lirc protocol(necx): scancode = 0xeac7aa`)
+- Edita `/etc/smarttv-automation/smarttv.conf`:
+  - `IR_TRIGGER_SCANCODE="eac7aa"` (hexadecimal, sin `0x`)
+  - `IR_PROTOCOL` debe incluir el protocolo del control (por defecto `nec,necx`)
+- Reinicia el listener: `sudo systemctl restart ir-listener`
 
 ### magis.sh no ejecuta
 

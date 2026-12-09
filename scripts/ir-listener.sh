@@ -16,6 +16,13 @@ log_info "=== Iniciando IR Remote Listener ==="
 log_info "Dispositivo: $IR_DEVICE"
 log_info "Script a ejecutar: $MAGIS_SCRIPT"
 
+# Scancode de la tecla disparadora, normalizado (minúsculas, sin 0x) y en decimal
+TRIGGER_HEX="${IR_TRIGGER_SCANCODE:-eac7aa}"
+TRIGGER_HEX="${TRIGGER_HEX#0x}"
+TRIGGER_HEX="${TRIGGER_HEX,,}"
+TRIGGER_DEC=$((16#$TRIGGER_HEX))
+log_info "Tecla disparadora: scancode 0x$TRIGGER_HEX ($TRIGGER_DEC)"
+
 # Validar que el script magis existe
 if [[ ! -f "$MAGIS_SCRIPT" ]]; then
     log_error "Script magis no encontrado: $MAGIS_SCRIPT"
@@ -62,8 +69,9 @@ main_loop() {
     run_with_timeout "$EVTEST_TIMEOUT" \
         "/usr/bin/evtest '$IR_DEVICE' 2>/dev/null" | while read -r line; do
         
-        # Buscar pulsación de tecla OK (código NEC: 0x200815, su valor decimal 2099221)
-        if echo "$line" | grep -qi "MSC_SCAN.*200815" || echo "$line" | grep -qi "MSC_SCAN.*0x200815" || echo "$line" | grep -qi "MSC_SCAN.*2099221"; then
+        # Buscar pulsación de la tecla disparadora (IR_TRIGGER_SCANCODE en smarttv.conf).
+        # Coincidencia exacta del valor (hex con o sin 0x, o decimal) para no confundirlo con otros códigos.
+        if echo "$line" | grep -qiE "MSC_SCAN.*value (0x)?($TRIGGER_HEX|$TRIGGER_DEC)([^0-9a-f]|$)"; then
             handle_ok_press
         fi
     done
