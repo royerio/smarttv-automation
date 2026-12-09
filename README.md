@@ -133,7 +133,7 @@ ADB_CHECK_INTERVAL=5              # Segundos entre checks
 
 # IR - Dispositivo y protocolo
 IR_DEVICE="/dev/input/event0"
-IR_PROTOCOL="nec,necx"
+IR_PROTOCOL="nec"  # incluye NEC, NECx y NEC32
 IR_RETRIES=5
 
 # LOGGING
@@ -343,7 +343,7 @@ sudo evtest /dev/input/event0
   (ejemplo: `lirc protocol(necx): scancode = 0xeac7aa`)
 - Edita `/etc/smarttv-automation/smarttv.conf`:
   - `IR_TRIGGER_SCANCODE="eac7aa"` (hexadecimal, sin `0x`)
-  - `IR_PROTOCOL` debe incluir el protocolo del control (por defecto `nec,necx`)
+  - `IR_PROTOCOL` debe incluir el protocolo del control (por defecto `nec`, que también cubre NECx y NEC32)
 - Reinicia el listener: `sudo systemctl restart ir-listener`
 
 ### comandos.sh no ejecuta

@@ -52,4 +52,4 @@ if [[ $success -eq 0 ]]; then
 fi
 
 log_info "=== Configuración IR completada ==="
-exit 0
+exit 0

@@ -219,4 +219,4 @@ cleanup() {
 # Exportar todas las funciones
 export -f log _log_level_value _log_should_print log_info log_error log_debug log_warning
 export -f command_exists run_command check_dependencies run_with_timeout
-export -f rotate_logs adb_is_connected adb_state wait_for_adb wait_for_ir_device require_root cleanup
+export -f rotate_logs adb_is_connected adb_state wait_for_adb wait_for_ir_device require_root cleanup
