@@ -35,7 +35,7 @@ files=(
     "/usr/local/bin/smarttv/adb-autoreconnect.sh"
     "/usr/local/bin/smarttv/ir-protocol-check.sh"
     "/usr/local/bin/smarttv/ir-listener.sh"
-    "/usr/local/bin/smarttv/magis.sh"
+    "/usr/local/bin/smarttv/comandos.sh"
 )
 
 for file in "${files[@]}"; do

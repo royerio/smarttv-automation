@@ -14,7 +14,7 @@ trap cleanup EXIT
 
 log_info "=== Iniciando IR Remote Listener ==="
 log_info "Dispositivo: $IR_DEVICE"
-log_info "Script a ejecutar: $MAGIS_SCRIPT"
+log_info "Script a ejecutar: $COMANDOS_SCRIPT"
 
 # Scancode de la tecla disparadora, normalizado (minúsculas, sin 0x) y en decimal
 TRIGGER_HEX="${IR_TRIGGER_SCANCODE:-eac7aa}"
@@ -23,9 +23,9 @@ TRIGGER_HEX="${TRIGGER_HEX,,}"
 TRIGGER_DEC=$((16#$TRIGGER_HEX))
 log_info "Tecla disparadora: scancode 0x$TRIGGER_HEX ($TRIGGER_DEC)"
 
-# Validar que el script magis existe
-if [[ ! -f "$MAGIS_SCRIPT" ]]; then
-    log_error "Script magis no encontrado: $MAGIS_SCRIPT"
+# Validar que el script de comandos existe
+if [[ ! -f "$COMANDOS_SCRIPT" ]]; then
+    log_error "Script de comandos no encontrado: $COMANDOS_SCRIPT"
     exit 1
 fi
 
@@ -44,23 +44,23 @@ log_info "✓ Sistema listo, escuchando por pulsaciones de OK..."
 
 # Función para manejar pulsación de OK
 handle_ok_press() {
-    log_info "🔘 Botón OK presionado, ejecutando magis.sh..."
+    log_info "🔘 Botón OK presionado, ejecutando comandos.sh..."
     
-    # Verificar que ADB está disponible antes de ejecutar magis
+    # Verificar que ADB está disponible antes de ejecutar comandos.sh
     if ! adb_is_connected "$ADB_TARGET"; then
-        log_error "ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true)), saltando ejecución de magis.sh"
+        log_error "ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true)), saltando ejecución de comandos.sh"
         return 1
     fi
     
-    # Ejecutar magis.sh
-    if bash "$MAGIS_SCRIPT" >> "$MAGIS_LOG" 2>&1; then
-        log_info "✓ magis.sh ejecutado exitosamente"
+    # Ejecutar comandos.sh
+    if bash "$COMANDOS_SCRIPT" >> "$COMANDOS_LOG" 2>&1; then
+        log_info "✓ comandos.sh ejecutado exitosamente"
     else
-        log_error "✗ magis.sh falló"
+        log_error "✗ comandos.sh falló"
     fi
     
-    # Rotar logs de magis si es necesario
-    rotate_logs "$MAGIS_LOG"
+    # Rotar logs de comandos.sh si es necesario
+    rotate_logs "$COMANDOS_LOG"
 }
 
 # Main loop con timeout

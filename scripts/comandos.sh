@@ -1,5 +1,5 @@
 #!/bin/bash
-# magis.sh - Navega a Magis y abre canal favoritos
+# comandos.sh - Abre la app de TV en el televisor y navega al canal deseado
 
 set -euo pipefail
 
@@ -8,17 +8,17 @@ source /etc/smarttv-automation/smarttv.conf 2>/dev/null || {
     # Fallback si no está en /etc
     ADB_COMMAND="/usr/bin/adb"
     MAGIS_APP="com.android.mgstv"
-    MAGIS_LOG="/var/log/magis.log"
+    COMANDOS_LOG="/var/log/comandos.log"
 }
 source "$COMMON_FUNCTIONS" 2>/dev/null || {
     # Fallback simplificado sin funciones
-    log_info() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] INFO: $*" >> "$MAGIS_LOG"; }
-    log_error() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >> "$MAGIS_LOG"; }
+    log_info() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] INFO: $*" >> "$COMANDOS_LOG"; }
+    log_error() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >> "$COMANDOS_LOG"; }
 }
 
 trap cleanup EXIT
 
-log_info "=== Ejecutando magis.sh ==="
+log_info "=== Ejecutando comandos.sh ==="
 
 # Validar que ADB está disponible
 if ! command -v "$ADB_COMMAND" >/dev/null 2>&1; then
@@ -90,5 +90,5 @@ sleep 3
 adb_cmd "Finalizando navegación" shell input keyevent 22 || true # RIGHT
 adb_cmd "Seleccionando favoritos" shell input keyevent 23 || true # OK
 
-log_info "✓ magis.sh completado exitosamente"
+log_info "✓ comandos.sh completado exitosamente"
 exit 0

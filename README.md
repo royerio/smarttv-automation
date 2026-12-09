@@ -139,7 +139,7 @@ IR_RETRIES=5
 # LOGGING
 LOG_DIR="/var/log/smarttv-automation"
 LOG_LEVEL="INFO"                  # DEBUG, INFO, WARNING, ERROR
-MAGIS_LOG="/var/log/magis.log"
+COMANDOS_LOG="/var/log/comandos.log"
 MAX_LOG_SIZE=10485760             # 10MB
 LOG_RETENTION_DAYS=7
 
@@ -236,8 +236,8 @@ adb connect 192.168.101.50:5555
 # Ver dispositivos conectados
 adb devices
 
-# Ejecutar magis.sh manualmente
-bash /home/royerio/magis.sh
+# Ejecutar comandos.sh manualmente
+bash /usr/local/bin/smarttv/comandos.sh
 
 # Escuchar eventos IR (presiona botones en el control)
 sudo evtest /dev/input/event0
@@ -263,21 +263,21 @@ sudo evtest /dev/input/event0
 │  3. ir-listener.service INICIA                                  │
 │     ├─ Esperar ADB + IR listos                                 │
 │     ├─ Escuchar eventos de /dev/input/event0                  │
-│     ├─ Si botón OK presionado → ejecutar magis.sh             │
+│     ├─ Si botón OK presionado → ejecutar comandos.sh          │
 │     └─ Reintentar si evtest cuelga (timeout 1 hora)            │
 │                                                                   │
 │  4. Usuario presiona botón OK del control remoto               │
 │     ├─ Evento detectado en /dev/input/event0                  │
 │     ├─ ir-listener.sh identifica KEY_OK                       │
-│     └─ Ejecuta magis.sh                                         │
+│     └─ Ejecuta comandos.sh                                      │
 │                                                                   │
-│  5. magis.sh EJECUTA                                            │
+│  5. comandos.sh EJECUTA                                         │
 │     ├─ Ir a home (keyevent 3)                                  │
 │     ├─ Lanzar app Magis                                        │
 │     ├─ Esperar 15 segundos                                     │
 │     ├─ Detectar pop-ups                                        │
 │     ├─ Navegar a lista de favoritos                            │
-│     └─ Registrar en /var/log/magis.log                         │
+│     └─ Registrar en /var/log/comandos.log                      │
 │                                                                   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -346,20 +346,20 @@ sudo evtest /dev/input/event0
   - `IR_PROTOCOL` debe incluir el protocolo del control (por defecto `nec,necx`)
 - Reinicia el listener: `sudo systemctl restart ir-listener`
 
-### magis.sh no ejecuta
+### comandos.sh no ejecuta
 
 ```bash
 # Ejecutar manualmente para ver errores
-bash /usr/local/bin/smarttv/magis.sh
+bash /usr/local/bin/smarttv/comandos.sh
 
-# Ver logs de magis
-tail -f /var/log/magis.log
+# Ver logs de comandos.sh
+tail -f /var/log/comandos.log
 ```
 
 **Solución**:
 - Verifica que ADB está conectado: `adb devices`
 - Verifica que app Magis está instalada en TV
-- Verifica que el script tiene permisos de ejecución: `ls -la /usr/local/bin/smarttv/magis.sh`
+- Verifica que el script tiene permisos de ejecución: `ls -la /usr/local/bin/smarttv/comandos.sh`
 
 ### Logs ocupan demasiado espacio
 
@@ -401,7 +401,7 @@ smarttv-automation/
 │   ├── adb-autoreconnect.sh          # Reconexión automática ADB
 │   ├── ir-protocol-check.sh          # Configurar protocolo IR
 │   ├── ir-listener.sh                # Escuchar eventos IR
-│   ├── magis.sh                      # Navegar a Magis
+│   ├── comandos.sh                   # Navegar a Magis
 │   └── common-functions.sh           # Funciones reutilizables
 ├── systemd/
 │   ├── adb-autoreconnect.service    # Servicio systemd
@@ -426,7 +426,7 @@ Después de ejecutar `install.sh`:
 ├── adb-autoreconnect.sh
 ├── ir-protocol-check.sh
 ├── ir-listener.sh
-├── magis.sh
+├── comandos.sh
 └── common-functions.sh
 
 /etc/smarttv-automation/              # Configuración
@@ -439,7 +439,7 @@ Después de ejecutar `install.sh`:
 
 /var/log/smarttv-automation/          # Logs
 ├── smarttv-automation.log
-└── magis.log
+└── comandos.log
 ```
 
 ---
@@ -487,7 +487,7 @@ sudo journalctl --vacuum-time=1s
 
 # Borrar logs de archivos específicos
 sudo rm /var/log/smarttv-automation/*
-sudo rm /var/log/magis.log
+sudo rm /var/log/comandos.log
 ```
 
 ---
@@ -529,9 +529,9 @@ shfmt -i 4 -d scripts/*.sh
 4. Agregar servicio systemd si es necesario
 5. Actualizar `README.md`
 
-### Modificar comportamiento de magis.sh
+### Modificar comportamiento de comandos.sh
 
-El script `magis.sh` realiza estas acciones:
+El script `comandos.sh` realiza estas acciones:
 
 ```bash
 keyevent 3    # Ir a home
@@ -568,7 +568,7 @@ Creado por **royerio** para automatización de Smart TV casera.
 ## ❓ Preguntas Frecuentes
 
 **P: ¿Puedo agregar más aplicaciones?**
-A: Sí, copia `magis.sh` y adapta los keycodes según la app.
+A: Sí, copia `comandos.sh` y adapta los keycodes según la app.
 
 **P: ¿Funciona con otras marcas de TV?**
 A: Si soportan ADB sí. Quizás necesites ajustar los keycodes.
