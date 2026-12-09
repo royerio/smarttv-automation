@@ -43,6 +43,19 @@ adb_cmd() {
     return 0
 }
 
+# 0. Encender la pantalla
+# KEYCODE_WAKEUP (224) solo enciende: si la pantalla ya está encendida no hace nada.
+# (No usar KEYCODE_POWER (26): alterna encendido/apagado y apagaría una TV ya encendida.)
+if $ADB_COMMAND shell dumpsys power 2>/dev/null | grep -q "mWakefulness=Awake"; then
+    log_info "Pantalla ya encendida"
+else
+    adb_cmd "Encendiendo pantalla" shell input keyevent 224 || {
+        log_error "Falló encender la pantalla"
+        exit 1
+    }
+    sleep 3
+fi
+
 # 1. Ir a home
 adb_cmd "Ir a pantalla principal" shell input keyevent 3 || {
     log_error "Falló ir a home"
