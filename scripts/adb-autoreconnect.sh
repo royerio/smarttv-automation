@@ -34,14 +34,21 @@ local_connect() {
 
     log_info "Intentando conectar a $ADB_TARGET..."
     
-    if run_with_timeout "$ADB_CONNECT_TIMEOUT" \
-        "$ADB_COMMAND connect $ADB_TARGET" >/dev/null 2>&1; then
+    # `adb connect` devuelve 0 incluso cuando falla ("failed to connect ...:
+    # Connection refused"), así que no basta su código de salida: se guarda su
+    # mensaje y se comprueba en `adb devices` que la TV quedó realmente usable.
+    local output
+    output=$(run_with_timeout "$ADB_CONNECT_TIMEOUT" \
+        "$ADB_COMMAND connect $ADB_TARGET" 2>&1 | tail -n 1) || true
+
+    if adb_is_connected "$ADB_TARGET"; then
         log_info "✓ Conexión ADB establecida"
         return 0
-    else
-        log_warning "✗ Falló conexión ADB"
-        return 1
     fi
+
+    state=$(adb_state "$ADB_TARGET" || true)
+    log_warning "✗ Falló conexión ADB: ${output:-sin respuesta}${state:+ (estado: $state)}"
+    return 1
 }
 
 main_loop() {
