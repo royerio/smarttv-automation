@@ -21,8 +21,8 @@ Automatización de Smart TV para fácil acceso a aplicaciones favoritas mediante
 - ✅ **Conexión ADB automática** con reintentos inteligentes
 - ✅ **Configuración automática de protocolo IR** (NEC/NECx)
 - ✅ **Escucha de controles remotos** en tiempo real
-- ✅ **Navegación automática** a aplicaciones (Ej: Magis)
-- ✅ **Detección de pop-ups** automática
+- ✅ **Apertura automática** de la app de IPTV (retoma el último canal) con la tecla OK
+- ✅ **Encendido/apagado de la pantalla** con la tecla de encendido del control
 - ✅ **Logs centralizados** con rotación automática
 - ✅ **Servicios systemd** con dependencias correctas
 - ✅ **Tolerancia a fallos** con reintentos y timeouts
@@ -143,8 +143,9 @@ COMANDOS_LOG="/var/log/comandos.log"
 MAX_LOG_SIZE=10485760             # 10MB
 LOG_RETENTION_DAYS=7
 
-# APPS
-MAGIS_APP="com.android.mgstv"     # Package de la app
+# APP DE IPTV
+IPTV_APP="ar.tvplayer.tv"         # Package de la app
+IPTV_WAIT=5                       # Segundos que tarda en abrir
 ```
 
 #### Cambiar la IP del TV
@@ -272,11 +273,10 @@ sudo evtest /dev/input/event0
 │     └─ Ejecuta comandos.sh                                      │
 │                                                                   │
 │  5. comandos.sh EJECUTA                                         │
+│     ├─ Encender pantalla si está apagada (keyevent 224)        │
 │     ├─ Ir a home (keyevent 3)                                  │
-│     ├─ Lanzar app Magis                                        │
-│     ├─ Esperar 15 segundos                                     │
-│     ├─ Detectar pop-ups                                        │
-│     ├─ Navegar a lista de favoritos                            │
+│     ├─ Abrir app de IPTV (retoma el último canal)              │
+│     ├─ Esperar 5 segundos y comprobar que está en pantalla     │
 │     └─ Registrar en /var/log/comandos.log                      │
 │                                                                   │
 └─────────────────────────────────────────────────────────────────┘
@@ -358,7 +358,7 @@ tail -f /var/log/comandos.log
 
 **Solución**:
 - Verifica que ADB está conectado: `adb devices`
-- Verifica que app Magis está instalada en TV
+- Verifica que la app de IPTV (`IPTV_APP`) está instalada en la TV
 - Verifica que el script tiene permisos de ejecución: `ls -la /usr/local/bin/smarttv/comandos.sh`
 
 ### Logs ocupan demasiado espacio
@@ -401,7 +401,7 @@ smarttv-automation/
 │   ├── adb-autoreconnect.sh          # Reconexión automática ADB
 │   ├── ir-protocol-check.sh          # Configurar protocolo IR
 │   ├── ir-listener.sh                # Escuchar eventos IR
-│   ├── comandos.sh                   # Navegar a Magis
+│   ├── comandos.sh                   # Abrir la app de IPTV
 │   └── common-functions.sh           # Funciones reutilizables
 ├── systemd/
 │   ├── adb-autoreconnect.service    # Servicio systemd
@@ -534,11 +534,18 @@ shfmt -i 4 -d scripts/*.sh
 El script `comandos.sh` realiza estas acciones:
 
 ```bash
+keyevent 224  # Encender pantalla (si está apagada)
 keyevent 3    # Ir a home
-keyevent 22   # Navegar derecha
-keyevent 20   # Navegar abajo
-keyevent 23   # OK/Select
-keyevent 4    # Back (para cerrar pop-ups)
+monkey -p "$IPTV_APP" ...   # Abrir la app de IPTV
+```
+
+Para usar otra app, cambia `IPTV_APP` en `smarttv.conf`. Si la nueva app no
+retoma sola el canal, añade al final de `comandos.sh` las teclas necesarias:
+
+```bash
+keyevent 22   # Derecha        keyevent 21   # Izquierda
+keyevent 19   # Arriba         keyevent 20   # Abajo
+keyevent 23   # OK/Select      keyevent 4    # Atrás
 ```
 
 Referencia de keycodes: https://developer.android.com/reference/android/view/KeyEvent
