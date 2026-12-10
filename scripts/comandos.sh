@@ -11,7 +11,7 @@ source /etc/smarttv-automation/smarttv.conf 2>/dev/null || {
     ADB_COMMAND="/usr/bin/adb"
     IPTV_APP="ar.tvplayer.tv"
     IPTV_WAIT=5
-    IPTV_OK_PRESSES=3
+    IPTV_OK_PRESSES=2
     IPTV_OK_DELAY=1
     COMANDOS_LOG="/var/log/comandos.log"
 }
@@ -85,7 +85,7 @@ fi
 log_info "$IPTV_APP en pantalla (lista de canales)"
 
 # 5. Pulsar OK varias veces para pasar de la lista de canales a pantalla completa
-ok_presses="${IPTV_OK_PRESSES:-3}"
+ok_presses="${IPTV_OK_PRESSES:-2}"
 for ((i = 1; i <= ok_presses; i++)); do
     adb_cmd "Pulsando OK ($i/$ok_presses)" shell input keyevent 23 || {
         log_error "Falló pulsar OK"
