@@ -21,7 +21,7 @@ Automatización de Smart TV para fácil acceso a aplicaciones favoritas mediante
 - ✅ **Conexión ADB automática** con reintentos inteligentes
 - ✅ **Configuración automática de protocolo IR** (NEC/NECx)
 - ✅ **Escucha de controles remotos** en tiempo real
-- ✅ **Apertura automática** de la app de IPTV (retoma el último canal) con la tecla OK
+- ✅ **Apertura automática** de la app de IPTV (retoma el último canal) con el botón de mute
 - ✅ **Encendido/apagado de la pantalla** con la tecla de encendido del control
 - ✅ **Subir/bajar canal** dentro de la app de IPTV con las teclas CH+/CH- del control
 - ✅ **Logs centralizados** con rotación automática
@@ -265,12 +265,12 @@ sudo evtest /dev/input/event0
 │  3. ir-listener.service INICIA                                  │
 │     ├─ Esperar ADB + IR listos                                 │
 │     ├─ Escuchar eventos de /dev/input/event0                  │
-│     ├─ Si botón OK presionado → ejecutar comandos.sh          │
+│     ├─ Si botón de mute presionado → ejecutar comandos.sh     │
 │     └─ Reintentar si evtest cuelga (timeout 1 hora)            │
 │                                                                   │
-│  4. Usuario presiona botón OK del control remoto               │
+│  4. Usuario presiona botón de mute del control remoto          │
 │     ├─ Evento detectado en /dev/input/event0                  │
-│     ├─ ir-listener.sh identifica KEY_OK                       │
+│     ├─ ir-listener.sh identifica la tecla (scancode)           │
 │     └─ Ejecuta comandos.sh                                      │
 │                                                                   │
 │  5. comandos.sh EJECUTA                                         │
@@ -337,14 +337,14 @@ sudo journalctl -u ir-protocol.service -f
 sudo evtest /dev/input/event0
 
 # Presiona botones en el control remoto
-# Deberías ver eventos como: "(MSC_SCAN), value eac7aa"
+# Deberías ver eventos como: "(MSC_SCAN), value eac720"
 ```
 
 **Solución**:
 - Obtén el scancode y el protocolo de la tecla con: `sudo ir-keytable -s rc0 -c -p all -t`
-  (ejemplo: `lirc protocol(necx): scancode = 0xeac7aa`)
+  (ejemplo: `lirc protocol(necx): scancode = 0xeac720`)
 - Edita `/etc/smarttv-automation/smarttv.conf`:
-  - `IR_TRIGGER_SCANCODE="eac7aa"` (hexadecimal, sin `0x`)
+  - `IR_TRIGGER_SCANCODE="eac720"` (hexadecimal, sin `0x`)
   - `IR_PROTOCOL` debe incluir el protocolo del control (por defecto `nec`, que también cubre NECx y NEC32)
 - Reinicia el listener: `sudo systemctl restart ir-listener`
 

@@ -1,5 +1,6 @@
 #!/bin/bash
-# ir-listener.sh - Listener para detectar tecla OK del control remoto
+# ir-listener.sh - Escucha las teclas del control remoto del proyecto
+# (mute = abrir IPTV, encendido = pantalla, canal +/-) y actúa sobre la TV por ADB
 
 set -euo pipefail
 
@@ -25,17 +26,21 @@ scancode_regex() {
     echo "MSC_SCAN.*value (0x)?($hex|$((16#$hex)))([^0-9a-f]|$)"
 }
 
-OK_REGEX=$(scancode_regex "${IR_TRIGGER_SCANCODE:-eac7aa}")
+TRIGGER_REGEX=$(scancode_regex "${IR_TRIGGER_SCANCODE:-eac720}")
 POWER_REGEX=$(scancode_regex "${IR_POWER_SCANCODE:-eac717}")
 CH_UP_REGEX=$(scancode_regex "${IR_CH_UP_SCANCODE:-eac719}")
 CH_DOWN_REGEX=$(scancode_regex "${IR_CH_DOWN_SCANCODE:-eac733}")
-log_info "Tecla OK: scancode ${IR_TRIGGER_SCANCODE:-eac7aa} | Tecla encendido: scancode ${IR_POWER_SCANCODE:-eac717}"
+log_info "Tecla IPTV (mute): scancode ${IR_TRIGGER_SCANCODE:-eac720} | Tecla encendido: scancode ${IR_POWER_SCANCODE:-eac717}"
 log_info "Canal +: scancode ${IR_CH_UP_SCANCODE:-eac719} → keyevent ${IPTV_CH_UP_KEY:-166} | Canal -: scancode ${IR_CH_DOWN_SCANCODE:-eac733} → keyevent ${IPTV_CH_DOWN_KEY:-167}"
 
 # Tiempo mínimo entre dos alternancias de pantalla, para que una sola pulsación
 # (o mantener la tecla apretada) no encienda y apague seguidas.
 POWER_DEBOUNCE="${IR_POWER_DEBOUNCE:-2}"
 last_power_press=0
+
+# Segundos, tras terminar comandos.sh, durante los que se ignora la tecla IPTV
+TRIGGER_DEBOUNCE="${IR_TRIGGER_DEBOUNCE:-2}"
+last_trigger_end=0
 
 # Tiempo mínimo (milisegundos) entre dos cambios de canal. Al mantener la tecla
 # apretada el control repite el código cada ~110 ms; así se cambia de canal a
@@ -60,12 +65,27 @@ if ! wait_for_adb "$ADB_TARGET" 30; then
     log_warning "ADB no disponible al iniciar listener (seguiremos intentando)"
 fi
 
-log_info "✓ Sistema listo, escuchando teclas (OK, encendido, canal +/-)..."
+log_info "✓ Sistema listo, escuchando teclas (mute, encendido, canal +/-)..."
 
-# Función para manejar pulsación de OK
-handle_ok_press() {
-    log_info "🔘 Botón OK presionado, ejecutando comandos.sh..."
-    
+# Función para manejar la tecla que abre la IPTV (mute): ejecuta comandos.sh.
+# Las pulsaciones que llegan mientras comandos.sh trabaja (quedan en cola) o
+# hasta TRIGGER_DEBOUNCE segundos después se ignoran, para no abrir la app
+# varias veces si se mantiene la tecla apretada o se pulsa dos veces.
+handle_iptv_press() {
+    # Hora real de la pulsación, tomada de la línea de evtest
+    # ("Event: time 1733786951.436049, ..."); si no se puede leer, la hora actual.
+    # Así las pulsaciones que quedaron en cola mientras corría comandos.sh se
+    # reconocen como antiguas aunque se procesen después.
+    local press_time
+    press_time=$(sed -nE 's/.*time ([0-9]+)\..*/\1/p' <<< "$1")
+    press_time="${press_time:-$(date +%s)}"
+
+    if (( press_time < last_trigger_end + TRIGGER_DEBOUNCE )); then
+        return 0
+    fi
+
+    log_info "🔘 Botón de mute presionado, ejecutando comandos.sh..."
+
     # Verificar que ADB está disponible antes de ejecutar comandos.sh
     if ! adb_is_connected "$ADB_TARGET"; then
         log_error "ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true)), saltando ejecución de comandos.sh"
@@ -79,6 +99,8 @@ handle_ok_press() {
         log_error "✗ comandos.sh falló"
     fi
     
+    last_trigger_end=$(date +%s)
+
     # Rotar logs de comandos.sh si es necesario
     rotate_logs "$COMANDOS_LOG"
 }
@@ -146,8 +168,8 @@ main_loop() {
         "/usr/bin/evtest '$IR_DEVICE' 2>/dev/null" | while read -r line; do
         
         # Teclas configuradas en smarttv.conf (IR_TRIGGER_SCANCODE / IR_POWER_SCANCODE)
-        if echo "$line" | grep -qiE "$OK_REGEX"; then
-            handle_ok_press
+        if echo "$line" | grep -qiE "$TRIGGER_REGEX"; then
+            handle_iptv_press "$line"
         elif echo "$line" | grep -qiE "$POWER_REGEX"; then
             handle_power_press
         elif echo "$line" | grep -qiE "$CH_UP_REGEX"; then
