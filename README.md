@@ -279,6 +279,7 @@ sudo evtest /dev/input/event0
 │     ├─ Abrir app de IPTV (retoma el último canal)              │
 │     ├─ Esperar 5 segundos y comprobar que está en pantalla     │
 │     ├─ Pulsar OK 2 veces (de la lista a pantalla completa)     │
+│     ├─ Volumen a 0 y luego +5 (nivel fijo)                     │
 │     └─ Registrar en /var/log/comandos.log                      │
 │                                                                   │
 └─────────────────────────────────────────────────────────────────┘

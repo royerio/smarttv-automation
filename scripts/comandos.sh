@@ -2,6 +2,7 @@
 # comandos.sh - Enciende la pantalla y abre la app de IPTV en el televisor.
 # La app (IPTV_APP en smarttv.conf) vuelve sola al último canal visto, pero
 # en la lista de canales: se pulsa OK IPTV_OK_PRESSES veces para verlo en grande.
+# Al final deja el volumen en IPTV_VOL_UP_PRESSES (lo baja a 0 y lo sube).
 
 set -euo pipefail
 
@@ -13,6 +14,8 @@ source /etc/smarttv-automation/smarttv.conf 2>/dev/null || {
     IPTV_WAIT=5
     IPTV_OK_PRESSES=2
     IPTV_OK_DELAY=1
+    IPTV_VOL_DOWN_PRESSES=100
+    IPTV_VOL_UP_PRESSES=5
     COMANDOS_LOG="/var/log/comandos.log"
 }
 source "${COMMON_FUNCTIONS:-/usr/local/bin/smarttv/common-functions.sh}" 2>/dev/null || {
@@ -93,6 +96,26 @@ for ((i = 1; i <= ok_presses; i++)); do
     }
     sleep "${IPTV_OK_DELAY:-1}"
 done
+
+# Repite un keycode N veces en una sola llamada a `input keyevent` (mucho más
+# rápido que una llamada ADB por pulsación).
+repeat_key() {
+    local keycode="$1" times="$2"
+    printf "$keycode %.0s" $(seq 1 "$times")
+}
+
+# 6. Dejar el volumen en un nivel fijo: bajarlo del todo y subir unas unidades
+vol_down="${IPTV_VOL_DOWN_PRESSES:-100}"
+vol_up="${IPTV_VOL_UP_PRESSES:-5}"
+if (( vol_down > 0 )); then
+    adb_cmd "Bajando volumen a 0 ($vol_down × volumen -)" \
+        shell input keyevent $(repeat_key 25 "$vol_down") || log_warning "Falló bajar el volumen"
+    sleep 1
+fi
+if (( vol_up > 0 )); then
+    adb_cmd "Subiendo volumen $vol_up unidades" \
+        shell input keyevent $(repeat_key 24 "$vol_up") || log_warning "Falló subir el volumen"
+fi
 
 log_info "✓ comandos.sh completado: $IPTV_APP en pantalla completa"
 exit 0
