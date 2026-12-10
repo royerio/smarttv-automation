@@ -21,9 +21,25 @@ check_dependencies adb || exit 1
 log_info "=== Iniciando ADB Auto-Reconnect Service ==="
 log_info "Target: $ADB_TARGET"
 
+# "unauthorized" significa que la TV muestra (o mostró) el mensaje
+# "¿Permitir la depuración?". Si se reconecta enseguida, la TV cierra ese
+# mensaje y abre otro, y no da tiempo a aceptarlo: se espera este margen
+# (segundos) antes de forzar otra reconexión.
+UNAUTHORIZED_GRACE="${ADB_UNAUTHORIZED_GRACE:-60}"
+last_unauth_reset=0
+
 local_connect() {
-    local state
+    local state now
     state=$(adb_state "$ADB_TARGET" || true)
+
+    if [[ "$state" == "unauthorized" ]]; then
+        now=$(date +%s)
+        if (( now - last_unauth_reset < UNAUTHORIZED_GRACE )); then
+            return 1
+        fi
+        last_unauth_reset=$now
+        log_warning "TV sin autorizar: acepta en la TV el mensaje de depuración (marca 'Permitir siempre')"
+    fi
 
     # Si la TV quedó "offline" o "unauthorized", `adb connect` responde
     # "already connected" y no hace nada: hay que desconectar primero.
