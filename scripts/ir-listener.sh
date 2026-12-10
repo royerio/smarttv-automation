@@ -27,12 +27,21 @@ scancode_regex() {
 
 OK_REGEX=$(scancode_regex "${IR_TRIGGER_SCANCODE:-eac7aa}")
 POWER_REGEX=$(scancode_regex "${IR_POWER_SCANCODE:-eac717}")
+CH_UP_REGEX=$(scancode_regex "${IR_CH_UP_SCANCODE:-eac719}")
+CH_DOWN_REGEX=$(scancode_regex "${IR_CH_DOWN_SCANCODE:-eac733}")
 log_info "Tecla OK: scancode ${IR_TRIGGER_SCANCODE:-eac7aa} | Tecla encendido: scancode ${IR_POWER_SCANCODE:-eac717}"
+log_info "Canal +: scancode ${IR_CH_UP_SCANCODE:-eac719} → keyevent ${IPTV_CH_UP_KEY:-166} | Canal -: scancode ${IR_CH_DOWN_SCANCODE:-eac733} → keyevent ${IPTV_CH_DOWN_KEY:-167}"
 
 # Tiempo mínimo entre dos alternancias de pantalla, para que una sola pulsación
 # (o mantener la tecla apretada) no encienda y apague seguidas.
 POWER_DEBOUNCE="${IR_POWER_DEBOUNCE:-2}"
 last_power_press=0
+
+# Tiempo mínimo (milisegundos) entre dos cambios de canal. Al mantener la tecla
+# apretada el control repite el código cada ~110 ms; así se cambia de canal a
+# un ritmo razonable en lugar de saltarse muchos de golpe.
+CH_DEBOUNCE_MS="${IR_CH_DEBOUNCE_MS:-400}"
+last_ch_press=0
 
 # Validar que el script de comandos existe
 if [[ ! -f "$COMANDOS_SCRIPT" ]]; then
@@ -51,7 +60,7 @@ if ! wait_for_adb "$ADB_TARGET" 30; then
     log_warning "ADB no disponible al iniciar listener (seguiremos intentando)"
 fi
 
-log_info "✓ Sistema listo, escuchando por pulsaciones de OK y encendido..."
+log_info "✓ Sistema listo, escuchando teclas (OK, encendido, canal +/-)..."
 
 # Función para manejar pulsación de OK
 handle_ok_press() {
@@ -108,6 +117,28 @@ handle_power_press() {
     fi
 }
 
+# Función para manejar las teclas de canal: envía a la TV la tecla de Android
+# configurada (por defecto CHANNEL_UP=166 / CHANNEL_DOWN=167).
+handle_channel_press() {
+    local keycode="$1" label="$2" now
+    now=$(date +%s%3N)
+    if (( now - last_ch_press < CH_DEBOUNCE_MS )); then
+        return 0
+    fi
+    last_ch_press=$now
+
+    if ! adb_is_connected "$ADB_TARGET"; then
+        log_error "$label: ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true))"
+        return 1
+    fi
+
+    if "$ADB_COMMAND" shell input keyevent "$keycode" >/dev/null 2>&1; then
+        log_info "📺 $label (keyevent $keycode)"
+    else
+        log_error "✗ $label: falló enviar keyevent $keycode"
+    fi
+}
+
 # Main loop con timeout
 main_loop() {
     # Ejecutar evtest con timeout para evitar cuelgues permanentes
@@ -119,6 +150,10 @@ main_loop() {
             handle_ok_press
         elif echo "$line" | grep -qiE "$POWER_REGEX"; then
             handle_power_press
+        elif echo "$line" | grep -qiE "$CH_UP_REGEX"; then
+            handle_channel_press "${IPTV_CH_UP_KEY:-166}" "Canal +"
+        elif echo "$line" | grep -qiE "$CH_DOWN_REGEX"; then
+            handle_channel_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -"
         fi
     done
     
