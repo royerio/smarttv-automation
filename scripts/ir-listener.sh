@@ -166,9 +166,12 @@ handle_key_press() {
 
 # Main loop con timeout
 main_loop() {
-    # Ejecutar evtest con timeout para evitar cuelgues permanentes
+    # Ejecutar evtest con timeout para evitar cuelgues permanentes.
+    # `stdbuf -oL`: cuando la salida de evtest va a un pipe, la acumula en un
+    # búfer de ~4 KB y solo la entrega al llenarse, así que las pulsaciones
+    # llegaban tarde o nunca. Con -oL entrega cada línea al momento.
     run_with_timeout "$EVTEST_TIMEOUT" \
-        "/usr/bin/evtest '$IR_DEVICE' 2>/dev/null" | while read -r line; do
+        "stdbuf -oL /usr/bin/evtest '$IR_DEVICE' 2>/dev/null" | while read -r line; do
         
         # Solo interesan las líneas con scancode (descarta EV_SYN y demás)
         [[ "$line" == *MSC_SCAN* ]] || continue
