@@ -1,6 +1,6 @@
 #!/bin/bash
 # ir-listener.sh - Escucha las teclas del control remoto del proyecto
-# (mute = abrir IPTV, encendido = pantalla, canal +/-, OK) y actúa sobre la TV por ADB
+# (mute = abrir IPTV, encendido = pantalla, canal +/-, OK, home) y actúa sobre la TV por ADB
 
 set -euo pipefail
 
@@ -31,9 +31,10 @@ POWER_REGEX=$(scancode_regex "${IR_POWER_SCANCODE:-eac717}")
 CH_UP_REGEX=$(scancode_regex "${IR_CH_UP_SCANCODE:-eac719}")
 CH_DOWN_REGEX=$(scancode_regex "${IR_CH_DOWN_SCANCODE:-eac733}")
 OK_REGEX=$(scancode_regex "${IR_OK_SCANCODE:-eac72a}")
+HOME_REGEX=$(scancode_regex "${IR_HOME_SCANCODE:-eac762}")
 log_info "Tecla IPTV (mute): scancode ${IR_TRIGGER_SCANCODE:-eac720} | Tecla encendido: scancode ${IR_POWER_SCANCODE:-eac717}"
 log_info "Canal +: scancode ${IR_CH_UP_SCANCODE:-eac719} → keyevent ${IPTV_CH_UP_KEY:-166} | Canal -: scancode ${IR_CH_DOWN_SCANCODE:-eac733} → keyevent ${IPTV_CH_DOWN_KEY:-167}"
-log_info "OK: scancode ${IR_OK_SCANCODE:-eac72a} → keyevent 23"
+log_info "OK: scancode ${IR_OK_SCANCODE:-eac72a} → keyevent 23 | Home: scancode ${IR_HOME_SCANCODE:-eac762} → keyevent 3"
 
 # Tiempo mínimo entre dos alternancias de pantalla, para que una sola pulsación
 # (o mantener la tecla apretada) no encienda y apague seguidas.
@@ -44,7 +45,7 @@ last_power_press=0
 TRIGGER_DEBOUNCE="${IR_TRIGGER_DEBOUNCE:-2}"
 last_trigger_end=0
 
-# Tiempo mínimo (milisegundos) entre dos envíos de la misma tecla (canal +/-, OK).
+# Tiempo mínimo (milisegundos) entre dos envíos de la misma tecla (canal +/-, OK, home).
 # Al mantener la tecla apretada el control repite el código cada ~110 ms; así
 # se repite a un ritmo razonable en lugar de muchas veces de golpe.
 KEY_DEBOUNCE_MS="${IR_KEY_DEBOUNCE_MS:-${IR_CH_DEBOUNCE_MS:-200}}"
@@ -67,7 +68,7 @@ if ! wait_for_adb "$ADB_TARGET" 30; then
     log_warning "ADB no disponible al iniciar listener (seguiremos intentando)"
 fi
 
-log_info "✓ Sistema listo, escuchando teclas (mute, encendido, canal +/-, OK)..."
+log_info "✓ Sistema listo, escuchando teclas (mute, encendido, canal +/-, OK, home)..."
 
 # Función para manejar la tecla que abre la IPTV (mute): ejecuta comandos.sh.
 # Las pulsaciones que llegan mientras comandos.sh trabaja (quedan en cola) o
@@ -151,7 +152,7 @@ event_time_ms() {
     fi
 }
 
-# Función para las teclas que se reenvían tal cual a la TV (canal +/-, OK):
+# Función para las teclas que se reenvían tal cual a la TV (canal +/-, OK, home):
 # envía la tecla de Android indicada. Cada keycode lleva su propio control de
 # repetición, para que pulsar OK justo después de cambiar de canal no se pierda.
 # Se compara la hora real de cada pulsación (no la de procesarla), así las
@@ -200,6 +201,8 @@ main_loop() {
             handle_key_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -" "$line"
         elif echo "$line" | grep -qiE "$OK_REGEX"; then
             handle_key_press 23 "OK" "$line"
+        elif echo "$line" | grep -qiE "$HOME_REGEX"; then
+            handle_key_press 3 "Home" "$line"
         fi
     done
     
