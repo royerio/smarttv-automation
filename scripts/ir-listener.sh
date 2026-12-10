@@ -47,7 +47,7 @@ last_trigger_end=0
 # Tiempo mínimo (milisegundos) entre dos envíos de la misma tecla (canal +/-, OK).
 # Al mantener la tecla apretada el control repite el código cada ~110 ms; así
 # se repite a un ritmo razonable en lugar de muchas veces de golpe.
-KEY_DEBOUNCE_MS="${IR_KEY_DEBOUNCE_MS:-${IR_CH_DEBOUNCE_MS:-400}}"
+KEY_DEBOUNCE_MS="${IR_KEY_DEBOUNCE_MS:-${IR_CH_DEBOUNCE_MS:-200}}"
 declare -A last_key_press=()
 
 # Validar que el script de comandos existe
@@ -141,12 +141,25 @@ handle_power_press() {
     fi
 }
 
+# Hora de la pulsación en milisegundos, tomada de la línea de evtest
+# ("Event: time 1733786951.436049, ..."). Si no se puede leer, la hora actual.
+event_time_ms() {
+    if [[ "$1" =~ time\ ([0-9]+)\.([0-9]{3}) ]]; then
+        echo $(( BASH_REMATCH[1] * 1000 + 10#${BASH_REMATCH[2]} ))
+    else
+        date +%s%3N
+    fi
+}
+
 # Función para las teclas que se reenvían tal cual a la TV (canal +/-, OK):
 # envía la tecla de Android indicada. Cada keycode lleva su propio control de
 # repetición, para que pulsar OK justo después de cambiar de canal no se pierda.
+# Se compara la hora real de cada pulsación (no la de procesarla), así las
+# pulsaciones rápidas hechas a mano no se pierden aunque el listener vaya con
+# retraso, y solo se filtran las repeticiones de mantener la tecla apretada.
 handle_key_press() {
-    local keycode="$1" label="$2" now
-    now=$(date +%s%3N)
+    local keycode="$1" label="$2" line="$3" now
+    now=$(event_time_ms "$line")
     if (( now - ${last_key_press[$keycode]:-0} < KEY_DEBOUNCE_MS )); then
         return 0
     fi
@@ -182,11 +195,11 @@ main_loop() {
         elif echo "$line" | grep -qiE "$POWER_REGEX"; then
             handle_power_press
         elif echo "$line" | grep -qiE "$CH_UP_REGEX"; then
-            handle_key_press "${IPTV_CH_UP_KEY:-166}" "Canal +"
+            handle_key_press "${IPTV_CH_UP_KEY:-166}" "Canal +" "$line"
         elif echo "$line" | grep -qiE "$CH_DOWN_REGEX"; then
-            handle_key_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -"
+            handle_key_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -" "$line"
         elif echo "$line" | grep -qiE "$OK_REGEX"; then
-            handle_key_press 23 "OK"
+            handle_key_press 23 "OK" "$line"
         fi
     done
     
