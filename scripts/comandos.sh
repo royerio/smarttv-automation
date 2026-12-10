@@ -1,7 +1,7 @@
 #!/bin/bash
 # comandos.sh - Enciende la pantalla y abre la app de IPTV en el televisor.
-# La app (IPTV_APP en smarttv.conf) vuelve sola al último canal visto,
-# así que no hace falta navegar por sus menús.
+# La app (IPTV_APP en smarttv.conf) vuelve sola al último canal visto, pero
+# en la lista de canales: se pulsa OK IPTV_OK_PRESSES veces para verlo en grande.
 
 set -euo pipefail
 
@@ -11,6 +11,8 @@ source /etc/smarttv-automation/smarttv.conf 2>/dev/null || {
     ADB_COMMAND="/usr/bin/adb"
     IPTV_APP="ar.tvplayer.tv"
     IPTV_WAIT=5
+    IPTV_OK_PRESSES=3
+    IPTV_OK_DELAY=1
     COMANDOS_LOG="/var/log/comandos.log"
 }
 source "${COMMON_FUNCTIONS:-/usr/local/bin/smarttv/common-functions.sh}" 2>/dev/null || {
@@ -76,11 +78,21 @@ adb_cmd "Abriendo $IPTV_APP" shell monkey -p "$IPTV_APP" -c android.intent.categ
 sleep "${IPTV_WAIT:-5}"
 
 # 4. Comprobar que la app quedó en primer plano
-if "$ADB_COMMAND" shell dumpsys window 2>/dev/null | grep "mCurrentFocus" | grep -q "$IPTV_APP"; then
-    log_info "✓ comandos.sh completado: $IPTV_APP en pantalla"
-else
+if ! "$ADB_COMMAND" shell dumpsys window 2>/dev/null | grep "mCurrentFocus" | grep -q "$IPTV_APP"; then
     log_warning "La app $IPTV_APP no aparece en primer plano tras ${IPTV_WAIT:-5}s"
     exit 1
 fi
+log_info "$IPTV_APP en pantalla (lista de canales)"
 
+# 5. Pulsar OK varias veces para pasar de la lista de canales a pantalla completa
+ok_presses="${IPTV_OK_PRESSES:-3}"
+for ((i = 1; i <= ok_presses; i++)); do
+    adb_cmd "Pulsando OK ($i/$ok_presses)" shell input keyevent 23 || {
+        log_error "Falló pulsar OK"
+        exit 1
+    }
+    sleep "${IPTV_OK_DELAY:-1}"
+done
+
+log_info "✓ comandos.sh completado: $IPTV_APP en pantalla completa"
 exit 0
