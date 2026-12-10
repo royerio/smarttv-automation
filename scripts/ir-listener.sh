@@ -1,6 +1,6 @@
 #!/bin/bash
 # ir-listener.sh - Escucha las teclas del control remoto del proyecto
-# (mute = abrir IPTV, encendido = pantalla, canal +/-) y actúa sobre la TV por ADB
+# (mute = abrir IPTV, encendido = pantalla, canal +/-, OK) y actúa sobre la TV por ADB
 
 set -euo pipefail
 
@@ -30,8 +30,10 @@ TRIGGER_REGEX=$(scancode_regex "${IR_TRIGGER_SCANCODE:-eac720}")
 POWER_REGEX=$(scancode_regex "${IR_POWER_SCANCODE:-eac717}")
 CH_UP_REGEX=$(scancode_regex "${IR_CH_UP_SCANCODE:-eac719}")
 CH_DOWN_REGEX=$(scancode_regex "${IR_CH_DOWN_SCANCODE:-eac733}")
+OK_REGEX=$(scancode_regex "${IR_OK_SCANCODE:-eac72a}")
 log_info "Tecla IPTV (mute): scancode ${IR_TRIGGER_SCANCODE:-eac720} | Tecla encendido: scancode ${IR_POWER_SCANCODE:-eac717}"
 log_info "Canal +: scancode ${IR_CH_UP_SCANCODE:-eac719} → keyevent ${IPTV_CH_UP_KEY:-166} | Canal -: scancode ${IR_CH_DOWN_SCANCODE:-eac733} → keyevent ${IPTV_CH_DOWN_KEY:-167}"
+log_info "OK: scancode ${IR_OK_SCANCODE:-eac72a} → keyevent 23"
 
 # Tiempo mínimo entre dos alternancias de pantalla, para que una sola pulsación
 # (o mantener la tecla apretada) no encienda y apague seguidas.
@@ -42,11 +44,11 @@ last_power_press=0
 TRIGGER_DEBOUNCE="${IR_TRIGGER_DEBOUNCE:-2}"
 last_trigger_end=0
 
-# Tiempo mínimo (milisegundos) entre dos cambios de canal. Al mantener la tecla
-# apretada el control repite el código cada ~110 ms; así se cambia de canal a
-# un ritmo razonable en lugar de saltarse muchos de golpe.
-CH_DEBOUNCE_MS="${IR_CH_DEBOUNCE_MS:-400}"
-last_ch_press=0
+# Tiempo mínimo (milisegundos) entre dos envíos de la misma tecla (canal +/-, OK).
+# Al mantener la tecla apretada el control repite el código cada ~110 ms; así
+# se repite a un ritmo razonable en lugar de muchas veces de golpe.
+KEY_DEBOUNCE_MS="${IR_KEY_DEBOUNCE_MS:-${IR_CH_DEBOUNCE_MS:-400}}"
+declare -A last_key_press=()
 
 # Validar que el script de comandos existe
 if [[ ! -f "$COMANDOS_SCRIPT" ]]; then
@@ -65,7 +67,7 @@ if ! wait_for_adb "$ADB_TARGET" 30; then
     log_warning "ADB no disponible al iniciar listener (seguiremos intentando)"
 fi
 
-log_info "✓ Sistema listo, escuchando teclas (mute, encendido, canal +/-)..."
+log_info "✓ Sistema listo, escuchando teclas (mute, encendido, canal +/-, OK)..."
 
 # Función para manejar la tecla que abre la IPTV (mute): ejecuta comandos.sh.
 # Las pulsaciones que llegan mientras comandos.sh trabaja (quedan en cola) o
@@ -139,15 +141,16 @@ handle_power_press() {
     fi
 }
 
-# Función para manejar las teclas de canal: envía a la TV la tecla de Android
-# configurada (por defecto CHANNEL_UP=166 / CHANNEL_DOWN=167).
-handle_channel_press() {
+# Función para las teclas que se reenvían tal cual a la TV (canal +/-, OK):
+# envía la tecla de Android indicada. Cada keycode lleva su propio control de
+# repetición, para que pulsar OK justo después de cambiar de canal no se pierda.
+handle_key_press() {
     local keycode="$1" label="$2" now
     now=$(date +%s%3N)
-    if (( now - last_ch_press < CH_DEBOUNCE_MS )); then
+    if (( now - ${last_key_press[$keycode]:-0} < KEY_DEBOUNCE_MS )); then
         return 0
     fi
-    last_ch_press=$now
+    last_key_press[$keycode]=$now
 
     if ! adb_is_connected "$ADB_TARGET"; then
         log_error "$label: ADB no disponible (estado: $(adb_state "$ADB_TARGET" || true))"
@@ -167,15 +170,20 @@ main_loop() {
     run_with_timeout "$EVTEST_TIMEOUT" \
         "/usr/bin/evtest '$IR_DEVICE' 2>/dev/null" | while read -r line; do
         
-        # Teclas configuradas en smarttv.conf (IR_TRIGGER_SCANCODE / IR_POWER_SCANCODE)
+        # Solo interesan las líneas con scancode (descarta EV_SYN y demás)
+        [[ "$line" == *MSC_SCAN* ]] || continue
+
+        # Teclas configuradas en smarttv.conf (IR_*_SCANCODE)
         if echo "$line" | grep -qiE "$TRIGGER_REGEX"; then
             handle_iptv_press "$line"
         elif echo "$line" | grep -qiE "$POWER_REGEX"; then
             handle_power_press
         elif echo "$line" | grep -qiE "$CH_UP_REGEX"; then
-            handle_channel_press "${IPTV_CH_UP_KEY:-166}" "Canal +"
+            handle_key_press "${IPTV_CH_UP_KEY:-166}" "Canal +"
         elif echo "$line" | grep -qiE "$CH_DOWN_REGEX"; then
-            handle_channel_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -"
+            handle_key_press "${IPTV_CH_DOWN_KEY:-167}" "Canal -"
+        elif echo "$line" | grep -qiE "$OK_REGEX"; then
+            handle_key_press 23 "OK"
         fi
     done
     

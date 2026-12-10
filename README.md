@@ -23,7 +23,7 @@ Automatización de Smart TV para fácil acceso a aplicaciones favoritas mediante
 - ✅ **Escucha de controles remotos** en tiempo real
 - ✅ **Apertura automática** de la app de IPTV (retoma el último canal) con el botón de mute
 - ✅ **Encendido/apagado de la pantalla** con la tecla de encendido del control
-- ✅ **Subir/bajar canal** dentro de la app de IPTV con las teclas CH+/CH- del control
+- ✅ **Subir/bajar canal y OK** dentro de la app de IPTV con las teclas CH+/CH- y OK del control
 - ✅ **Logs centralizados** con rotación automática
 - ✅ **Servicios systemd** con dependencias correctas
 - ✅ **Tolerancia a fallos** con reintentos y timeouts
